@@ -8,6 +8,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
@@ -26,7 +27,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -40,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,8 +69,10 @@ fun FilmotainmentApp(
     val errorMsg by viewModel.errorMsg.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
+    var showSplash by remember { mutableStateOf(true) }
+
     // Back button state interception
-    BackHandler(enabled = currentScreen != Screen.Home) {
+    BackHandler(enabled = currentScreen != Screen.Home && !showSplash) {
         viewModel.navigateBack()
     }
 
@@ -93,87 +99,91 @@ fun FilmotainmentApp(
                         )
                 )
 
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    when (val screen = currentScreen) {
-                        is Screen.Home -> {
-                            HomeScreen(viewModel = viewModel)
-                        }
-                        is Screen.MovieDetails -> {
-                            MovieDetailsScreen(movie = screen.movie, viewModel = viewModel)
-                        }
-                        is Screen.TvDetails -> {
-                            TvDetailsScreen(tvShow = screen.tvShow, viewModel = viewModel)
-                        }
-                        is Screen.Player -> {
-                            PlayerScreen(title = screen.title, url = screen.embedUrl) {
-                                viewModel.navigateBack()
+                if (showSplash) {
+                    SplashOpeningScreen(onTimeout = { showSplash = false })
+                } else {
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(animationSpec = tween(600)),
+                        exit = fadeOut()
+                    ) {
+                        when (val screen = currentScreen) {
+                            is Screen.Home -> {
+                                HomeScreen(viewModel = viewModel)
                             }
-                        }
-                        is Screen.Search -> {
-                            SearchScreen(viewModel = viewModel)
+                            is Screen.MovieDetails -> {
+                                MovieDetailsScreen(movie = screen.movie, viewModel = viewModel)
+                            }
+                            is Screen.TvDetails -> {
+                                TvDetailsScreen(tvShow = screen.tvShow, viewModel = viewModel)
+                            }
+                            is Screen.Player -> {
+                                PlayerScreen(title = screen.title, url = screen.embedUrl) {
+                                    viewModel.navigateBack()
+                                }
+                            }
+                            is Screen.Search -> {
+                                SearchScreen(viewModel = viewModel)
+                            }
                         }
                     }
-                }
 
-                // Global API warning banner when in Demo Mode
-                if (isDemoMode) {
-                    Card(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
-                            .fillMaxWidth()
-                            .testTag("demo_mode_banner"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = DarkSurfaceVariant.copy(alpha = 0.95f),
-                            contentColor = TextPrimary
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, SecondaryGold.copy(alpha = 0.4f))
-                    ) {
-                        Row(
+                    // Global API warning banner when in Demo Mode
+                    if (isDemoMode) {
+                        Card(
                             modifier = Modifier
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                                .fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
+                                .fillMaxWidth()
+                                .testTag("demo_mode_banner"),
+                            colors = CardDefaults.cardColors(
+                                containerColor = DarkSurfaceVariant.copy(alpha = 0.95f),
+                                contentColor = TextPrimary
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, SecondaryGold.copy(alpha = 0.4f))
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Preview Sandbox Active",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = SecondaryGold
-                                )
-                                Text(
-                                    text = "Configure TMDB_API_KEY in the AI Studio Secrets panel to unlock full online catalogs.",
-                                    fontSize = 11.sp,
-                                    color = TextSecondary,
-                                    lineHeight = 14.sp
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            // API Manual Input Trigger
-                            var showApiKeyDialog by remember { mutableStateOf(false) }
-                            TextButton(
-                                onClick = { showApiKeyDialog = true },
-                                modifier = Modifier.testTag("set_key_btn")
+                            Row(
+                                modifier = Modifier
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("SET KEY", color = PrimaryNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Preview Sandbox Active",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = SecondaryGold
+                                    )
+                                    Text(
+                                        text = "Configure TMDB_API_KEY in the AI Studio Secrets panel to unlock full online catalogs.",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        lineHeight = 14.sp
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                // API Manual Input Trigger
+                                var showApiKeyDialog by remember { mutableStateOf(false) }
+                                TextButton(
+                                    onClick = { showApiKeyDialog = true },
+                                    modifier = Modifier.testTag("set_key_btn")
+                                ) {
+                                    Text("SET KEY", color = PrimaryNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
 
-                            if (showApiKeyDialog) {
-                                ApiKeyInputDialog(
-                                    initialKey = viewModel.apiKey.collectAsState().value,
-                                    onDismiss = { showApiKeyDialog = false },
-                                    onSave = { key ->
-                                        viewModel.updateApiKey(key)
-                                        showApiKeyDialog = false
-                                    }
-                                )
+                                if (showApiKeyDialog) {
+                                    ApiKeyInputDialog(
+                                        initialKey = viewModel.apiKey.collectAsState().value,
+                                        onDismiss = { showApiKeyDialog = false },
+                                        onSave = { key ->
+                                            viewModel.updateApiKey(key)
+                                            showApiKeyDialog = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -2224,6 +2234,154 @@ fun SearchMediaRowTv(
                     maxLines = 2,
                     lineHeight = 14.sp,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SplashOpeningScreen(onTimeout: () -> Unit) {
+    var startAnims by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        startAnims = true
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (startAnims) 1.0f else 0.5f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "scale"
+    )
+
+    val alpha by animateFloatAsState(
+        targetValue = if (startAnims) 1.0f else 0.0f,
+        animationSpec = tween(1000, easing = LinearOutSlowInEasing),
+        label = "alpha"
+    )
+
+    val progress by animateFloatAsState(
+        targetValue = if (startAnims) 1.0f else 0.0f,
+        animationSpec = tween(2200, easing = FastOutSlowInEasing),
+        label = "progress",
+        finishedListener = {
+            onTimeout()
+        }
+    )
+
+    // Infinite breathing glow for aura background
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val pulseGlow by infiniteTransition.animateFloat(
+        initialValue = 0.6f,
+        targetValue = 1.1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_glow"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DarkBg)
+            .testTag("splash_screen"),
+        contentAlignment = Alignment.Center
+    ) {
+        // Deep ambient radial glowing behind the logo
+        Box(
+            modifier = Modifier
+                .size(350.dp)
+                .alpha(alpha * 0.45f * pulseGlow)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(PrimaryNeon.copy(alpha = 0.60f), Color.Transparent)
+                    ),
+                    shape = CircleShape
+                )
+        )
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .padding(24.dp)
+                .scale(scale)
+                .alpha(alpha)
+        ) {
+            // Elegant glowing card for the new logo
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(PrimaryNeon, SecondaryGold.copy(alpha = 0.5f)))),
+                colors = CardDefaults.cardColors(containerColor = DarkSurface.copy(alpha = 0.85f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 24.dp),
+                modifier = Modifier
+                    .size(160.dp)
+                    .shadow(16.dp, RoundedCornerShape(24.dp), ambientColor = PrimaryNeon, spotColor = PrimaryNeon)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Image(
+                        painter = painterResource(id = com.example.R.drawable.filmotainment_logo),
+                        contentDescription = "Filmotainment Logo",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            // Premium brand title with letter-spacing feel
+            Text(
+                text = "FILMOTAINMENT",
+                color = Color.White,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+                style = TextStyle(
+                    letterSpacing = 4.sp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.White, SecondaryGold)
+                    )
+                ),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "PREMIUM STREAMING HUB",
+                color = TextSecondary.copy(alpha = 0.8f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(letterSpacing = 2.sp),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(48.dp))
+
+            // High-fidelity elegant custom minimal layout loading progress bar
+            Box(
+                modifier = Modifier
+                    .width(180.dp)
+                    .height(4.dp)
+                    .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(progress)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(PrimaryNeon, SecondaryGold)
+                            ),
+                            RoundedCornerShape(2.dp)
+                        )
                 )
             }
         }
