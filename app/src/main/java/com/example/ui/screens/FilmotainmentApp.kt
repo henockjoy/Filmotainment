@@ -898,6 +898,12 @@ fun MovieDetailsScreen(
 ) {
     val selectedMovieCredits by viewModel.selectedMovieCredits.collectAsState()
     val selectedMovieSimilar by viewModel.selectedMovieSimilar.collectAsState()
+    val selectedMovieDetails by viewModel.selectedMovieDetails.collectAsState()
+
+    val detailedMovie = selectedMovieDetails ?: movie
+    val imdbId = detailedMovie.imdb_id ?: "tt0371746"
+
+    var activeServerIndex by remember { mutableStateOf(0) }
 
     LaunchedEffect(movie.id) {
         viewModel.loadMovieDetails(movie.id)
@@ -1040,36 +1046,85 @@ fun MovieDetailsScreen(
                 .padding(horizontal = 16.dp)
         ) {
             // Genre flows
+            val currentGenres = detailedMovie.genres ?: movie.genres
+            if (!currentGenres.isNullOrEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    currentGenres.forEach { genre ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = DarkSurface),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(0.5.dp, TextSecondary.copy(alpha = 0.3f))
+                        ) {
+                            Text(
+                                text = genre.name,
+                                color = TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // GORGEOUS SERVER SELECTOR ROW
+            Text(
+                text = "Alternative Streaming Servers:",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp)
             ) {
-                movie.genres?.forEach { genre ->
+                val servers = listOf("Vidking (TMDB)", "Vidsrc.to (IMDb)", "Vidsrc.xyz (IMDb)", "IMDb Official")
+                servers.forEachIndexed { index, name ->
+                    val isSelected = activeServerIndex == index
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(0.5.dp, TextSecondary.copy(alpha = 0.3f))
+                        modifier = Modifier
+                            .clickable { activeServerIndex = index }
+                            .testTag("movie_server_tab_$index"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) PrimaryNeon else DarkSurface,
+                            contentColor = if (isSelected) Color.White else TextPrimary
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(0.5.dp, TextSecondary.copy(alpha = 0.2f))
                     ) {
                         Text(
-                            text = genre.name,
-                            color = TextPrimary,
+                            text = name,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Main Gradient Play Button
             Button(
                 onClick = {
+                    val finalUrl = when (activeServerIndex) {
+                        0 -> "https://vidking.net/embed/movie/${movie.id}"
+                        1 -> "https://vidsrc.to/embed/movie/$imdbId"
+                        2 -> "https://vidsrc.xyz/embed/movie/$imdbId"
+                        else -> "https://m.imdb.com/title/$imdbId/"
+                    }
                     viewModel.navigateTo(
                         Screen.Player(
                             title = movie.title ?: "Streaming",
-                            embedUrl = "https://vidking.net/embed/movie/${movie.id}"
+                            embedUrl = finalUrl
                         )
                     )
                 },
@@ -1225,8 +1280,14 @@ fun TvDetailsScreen(
     val selectedTvCredits by viewModel.selectedTvCredits.collectAsState()
     val selectedTvSimilar by viewModel.selectedTvSimilar.collectAsState()
     val selectedTvSeasonDetails by viewModel.selectedTvSeasonDetails.collectAsState()
+    val selectedTvDetails by viewModel.selectedTvDetails.collectAsState()
+    val selectedTvImdbId by viewModel.selectedTvImdbId.collectAsState()
+
+    val detailedTvShow = selectedTvDetails ?: tvShow
+    val imdbId = selectedTvImdbId ?: "tt0371746"
 
     var selectedSeasonNumber by remember { mutableStateOf(1) }
+    var activeTvServerIndex by remember { mutableStateOf(0) }
 
     LaunchedEffect(tvShow.id) {
         viewModel.loadTvDetails(tvShow.id)
@@ -1350,7 +1411,7 @@ fun TvDetailsScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        val seasonsStr = if (tvShow.number_of_seasons != null) "${tvShow.number_of_seasons} Seasons" else "Continuous"
+                        val seasonsStr = if (detailedTvShow.number_of_seasons != null) "${detailedTvShow.number_of_seasons} Seasons" else "Continuous"
                         Text(
                             text = seasonsStr,
                             color = TextSecondary,
@@ -1368,25 +1429,29 @@ fun TvDetailsScreen(
                 .padding(horizontal = 16.dp)
         ) {
             // Genre nodes
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                tvShow.genres?.forEach { genre ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(0.5.dp, TextSecondary.copy(alpha = 0.3f))
-                    ) {
-                        Text(
-                            text = genre.name,
-                            color = TextPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
+            val currentGenres = detailedTvShow.genres ?: tvShow.genres
+            if (!currentGenres.isNullOrEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    currentGenres.forEach { genre ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = DarkSurface),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(0.5.dp, TextSecondary.copy(alpha = 0.3f))
+                        ) {
+                            Text(
+                                text = genre.name,
+                                color = TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1394,9 +1459,10 @@ fun TvDetailsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Tagline
-            if (!tvShow.tagline.isNullOrEmpty()) {
+            val currentTagline = detailedTvShow.tagline ?: tvShow.tagline
+            if (!currentTagline.isNullOrEmpty()) {
                 Text(
-                    text = "\"${tvShow.tagline}\"",
+                    text = "\"$currentTagline\"",
                     style = TextStyle(
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Medium,
@@ -1423,6 +1489,46 @@ fun TvDetailsScreen(
                 modifier = Modifier.padding(bottom = 24.dp)
             )
 
+            // BEAUTIFUL STREAMING SERVER SELECTOR FOR TV EPISODES
+            Text(
+                text = "Episode Streaming Server:",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 20.dp)
+            ) {
+                val servers = listOf("Vidking (TMDB)", "Vidsrc.to (IMDb)", "Vidsrc.xyz (IMDb)", "IMDb Official")
+                servers.forEachIndexed { index, name ->
+                    val isSelected = activeTvServerIndex == index
+                    Card(
+                        modifier = Modifier
+                            .clickable { activeTvServerIndex = index }
+                            .testTag("tv_server_tab_$index"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) PrimaryNeon else DarkSurface,
+                            contentColor = if (isSelected) Color.White else TextPrimary
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(0.5.dp, TextSecondary.copy(alpha = 0.2f))
+                    ) {
+                        Text(
+                            text = name,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
             // SEASON AND EPISODE SELECTOR SECTION (CRITICAL REQUIREMENT)
             Text(
                 text = "Seasons & Episode Selection",
@@ -1433,7 +1539,7 @@ fun TvDetailsScreen(
             )
 
             // Horizontal row for Season Selection Tabs
-            val maxSeasons = tvShow.number_of_seasons ?: 1
+            val maxSeasons = detailedTvShow.number_of_seasons ?: 1
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
@@ -1478,10 +1584,16 @@ fun TvDetailsScreen(
                             episode = episode,
                             tvId = tvShow.id,
                             onPlayClick = {
+                                val finalUrl = when (activeTvServerIndex) {
+                                    0 -> "https://vidking.net/embed/tv/${tvShow.id}/${episode.season_number}/${episode.episode_number}"
+                                    1 -> "https://vidsrc.to/embed/tv/$imdbId/${episode.season_number}/${episode.episode_number}"
+                                    2 -> "https://vidsrc.xyz/embed/tv/$imdbId/${episode.season_number}/${episode.episode_number}"
+                                    else -> "https://m.imdb.com/title/$imdbId/"
+                                }
                                 viewModel.navigateTo(
                                     Screen.Player(
                                         title = "${tvShow.name} - S${episode.season_number}E${episode.episode_number}: ${episode.name}",
-                                        embedUrl = "https://vidking.net/embed/tv/${tvShow.id}/${episode.season_number}/${episode.episode_number}"
+                                        embedUrl = finalUrl
                                     )
                                 )
                             }

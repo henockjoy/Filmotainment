@@ -22,7 +22,8 @@ data class Movie(
     val genres: List<Genre>?,
     val status: String?,
     val budget: Long?,
-    val revenue: Long?
+    val revenue: Long?,
+    val imdb_id: String? = null
 )
 
 data class TvSeries(
@@ -39,7 +40,12 @@ data class TvSeries(
     val number_of_seasons: Int?,
     val number_of_episodes: Int?,
     val genres: List<Genre>?,
-    val status: String?
+    val status: String?,
+    val imdb_id: String? = null
+)
+
+data class ExternalIds(
+    val imdb_id: String?
 )
 
 data class Cast(

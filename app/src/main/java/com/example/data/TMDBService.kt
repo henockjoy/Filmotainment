@@ -68,6 +68,11 @@ interface TMDBApi {
         @Path("tv_id") tvId: Int
     ): TvSeries
 
+    @GET("tv/{tv_id}/external_ids")
+    suspend fun getTvExternalIds(
+        @Path("tv_id") tvId: Int
+    ): ExternalIds
+
     @GET("tv/{tv_id}/credits")
     suspend fun getTvCredits(
         @Path("tv_id") tvId: Int

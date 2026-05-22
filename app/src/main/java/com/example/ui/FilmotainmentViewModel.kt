@@ -71,6 +71,26 @@ class FilmotainmentViewModel : ViewModel() {
     private val _selectedTvSeasonDetails = MutableStateFlow<SeasonDetails?>(null)
     val selectedTvSeasonDetails: StateFlow<SeasonDetails?> = _selectedTvSeasonDetails.asStateFlow()
 
+    private val _selectedTvDetails = MutableStateFlow<TvSeries?>(null)
+    val selectedTvDetails: StateFlow<TvSeries?> = _selectedTvDetails.asStateFlow()
+
+    private val _selectedMovieDetails = MutableStateFlow<Movie?>(null)
+    val selectedMovieDetails: StateFlow<Movie?> = _selectedMovieDetails.asStateFlow()
+
+    private val _selectedTvImdbId = MutableStateFlow<String?>(null)
+    val selectedTvImdbId: StateFlow<String?> = _selectedTvImdbId.asStateFlow()
+
+    private val demoImdbIds = mapOf(
+        693134 to "tt15239678", // Dune: Part Two
+        872585 to "tt15398776", // Oppenheimer
+        157336 to "tt0816692",  // Interstellar
+        324857 to "tt4633694",  // Spider-Man: Into the Spider-Verse
+        27205 to "tt1375666",   // Inception
+        119051 to "tt13443470", // Wednesday
+        66732 to "tt5013056",   // Stranger Things
+        93405 to "tt10919420"   // Squid Game
+    )
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -212,6 +232,8 @@ class FilmotainmentViewModel : ViewModel() {
 
     fun loadMovieDetails(movieId: Int) {
         if (_isDemoMode.value) {
+            val baseMovie = TMDBDemoData.movies.firstOrNull { it.id == movieId } ?: TMDBDemoData.movies.first()
+            _selectedMovieDetails.value = baseMovie.copy(imdb_id = demoImdbIds[movieId] ?: "tt0371746")
             _selectedMovieCredits.value = TMDBDemoData.demoCastMovie[movieId] ?: emptyList()
             _selectedMovieSimilar.value = TMDBDemoData.movies.filter { it.id != movieId }
             return
@@ -223,6 +245,10 @@ class FilmotainmentViewModel : ViewModel() {
                 _selectedMovieCredits.value = creditsRes.cast ?: emptyList()
                 val similarRes = currentApi.getMovieRecommendations(movieId)
                 _selectedMovieSimilar.value = similarRes.results
+                
+                // Fetch full details
+                val movieDet = currentApi.getMovieDetails(movieId)
+                _selectedMovieDetails.value = movieDet
             } catch (e: Exception) {
                 // Silent fallback
             }
@@ -231,6 +257,18 @@ class FilmotainmentViewModel : ViewModel() {
 
     fun loadTvDetails(tvId: Int) {
         if (_isDemoMode.value) {
+            val baseTv = TMDBDemoData.tvSeries.firstOrNull { it.id == tvId } ?: TMDBDemoData.tvSeries.first()
+            val finalTv = baseTv.copy(
+                number_of_seasons = when (tvId) {
+                    119051 -> 1
+                    66732 -> 4
+                    93405 -> 1 // Squid Game
+                    else -> 1
+                },
+                imdb_id = demoImdbIds[tvId] ?: "tt0371746"
+            )
+            _selectedTvDetails.value = finalTv
+            _selectedTvImdbId.value = demoImdbIds[tvId] ?: "tt0371746"
             _selectedTvCredits.value = TMDBDemoData.demoCastTv[tvId] ?: emptyList()
             _selectedTvSimilar.value = TMDBDemoData.tvSeries.filter { it.id != tvId }
             _selectedTvSeasonDetails.value = TMDBDemoData.demoSeasons[tvId]
@@ -246,6 +284,16 @@ class FilmotainmentViewModel : ViewModel() {
                 
                 // Fetch details of Series to get total seasons, then load season 1
                 val seriesDetails = currentApi.getTvDetails(tvId)
+                _selectedTvDetails.value = seriesDetails
+                
+                // Fetch external IDs
+                try {
+                    val extIds = currentApi.getTvExternalIds(tvId)
+                    _selectedTvImdbId.value = extIds.imdb_id
+                } catch (e: Exception) {
+                    _selectedTvImdbId.value = null
+                }
+
                 val totalSeasons = seriesDetails.number_of_seasons ?: 1
                 if (totalSeasons > 0) {
                     loadTvSeason(tvId, 1)
