@@ -1,0 +1,8 @@
+{
+  "name": "Filmotainment",
+  "description": "Filmotainment is a premium movie and series streaming application powered by TMDB data and vidking embeds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
